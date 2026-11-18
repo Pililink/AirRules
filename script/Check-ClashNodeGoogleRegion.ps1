@@ -6,7 +6,7 @@
     1) 从 Clash 配置（proxies / proxy-providers）或本机 Clash Verge 的 provider 缓存里读出全部节点；
     2) 起 N 个临时 mihomo 内核（每个独立端口、独立 data 目录），互不干扰，也不影响正在运行的 Clash；
     3) 每个节点测两项：
-         · 出口 IP / 国家 / ASN          —— https://ipinfo.io/json
+         · 出口 IP / 国家 / ASN          —— https://ipinfo.io/json（失败退到 cloudflare cdn-cgi/trace，无 ASN）
          · Google 地区判定              —— GET https://notebooklm.google.com/（不跟随跳转），
                                            若 302 且 Location 含 location=unsupported → 被拦
     4) 输出彩色表格 + 汇总 + 可选 CSV。
@@ -289,6 +289,30 @@ try {
             $row = [ordered]@{ no = $done; node = $item.node.name; ip = ''; country = ''; asn = ''; google = ''; detail = '' }
             $ipRaw = Get-Content $item.ipf -Raw -ErrorAction SilentlyContinue
             if ($ipRaw) { try { $o = $ipRaw | ConvertFrom-Json; $row.ip = $o.ip; $row.country = $o.country; $row.asn = ($o.org -replace '\s+', ' ') } catch {} }
+            if (-not $row.ip) {
+                # 备用 1：AWS checkip（纯文本 IP，不受 Cloudflare / ipinfo 限流影响）
+                $plain = & curl.exe -s --max-time 12 --proxy $item.wk.proxy https://checkip.amazonaws.com 2>$null
+                if ($plain -and $plain.Trim() -match '^\d{1,3}(\.\d{1,3}){3}$') { $row.ip = $plain.Trim() }
+            }
+            if (-not $row.ip) {
+                # 备用 2：Cloudflare trace（部分节点访问不到 Cloudflare，放最后）
+                $trace = & curl.exe -s --max-time 10 --proxy $item.wk.proxy https://www.cloudflare.com/cdn-cgi/trace 2>$null
+                if ($trace) {
+                    $tIp = (($trace -split "`n") | Where-Object { $_ -match '^ip=' } | Select-Object -First 1) -replace '^ip=', ''
+                    $tLoc = (($trace -split "`n") | Where-Object { $_ -match '^loc=' } | Select-Object -First 1) -replace '^loc=', ''
+                    if ($tIp) { $row.ip = $tIp.Trim(); $row.country = $tLoc.Trim() }
+                }
+            }
+            if ($row.ip -and -not $row.country) {
+                # 只拿到 IP 时，用 ip-api.com（非 Cloudflare，45 次/分）补国家与 ASN
+                $g = & curl.exe -s --max-time 12 --proxy $item.wk.proxy "https://ip-api.com/json/$($row.ip)?fields=status,countryCode,as" 2>$null
+                if ($g) {
+                    try {
+                        $gj = $g | ConvertFrom-Json
+                        if ($gj.status -eq 'success') { $row.country = $gj.countryCode; $row.asn = $gj.as }
+                    } catch { }
+                }
+            }
             $code = (Get-Content $item.codef -Raw -ErrorAction SilentlyContinue).Trim()
             $loc = (Select-String -Path $item.hdr -Pattern '^location:' -ErrorAction SilentlyContinue |
                     ForEach-Object { ($_.Line -replace '(?i)^location:\s*', '').Trim() }) -join ' '
