@@ -28,7 +28,11 @@
     最多测 N 个节点（默认全部）
 
 .PARAMETER Parallel
-    并发实例数，默认 8。机器弱或机场限并发时可调小（4）。
+    并发实例数，默认 4。
+    ⚠ 实测不要开太高：机场会对并发连接限速，-Parallel 12 时大量节点会「假超时」；
+    56 个节点用 4 约 65s，用 12 会多出 20+ 个假超时。
+    ⚠ 很多机场是「节点名 → 出口 IP 池」，每个连接可能从不同 IP 出去，
+    所以 IP 列只是其中一个样本，与判定列不一定出自同一个连接。
 
 .PARAMETER MihomoPath
     mihomo 内核路径，默认自动查找 Clash Verge 自带内核。
@@ -51,7 +55,7 @@ param(
     [string]$ConfigPath,
     [string]$Filter,
     [int]$Max = 0,
-    [int]$Parallel = 8,
+    [int]$Parallel = 4,
     [string]$MihomoPath,
     [string]$Csv,
     [string]$ProbeUrl = 'https://notebooklm.google.com/',
