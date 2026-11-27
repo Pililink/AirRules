@@ -118,6 +118,14 @@ rule-providers:
     url: https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Providers/UnBan.yaml
     interval: 7200
 
+  myreject:
+    type: http
+    behavior: classical
+    format: text
+    path: ./rule_provider/myreject.list
+    url: https://raw.githubusercontent.com/Pililink/AirRules/refs/heads/main/clash/ruleset/reject.list
+    interval: 7200
+
   myignore:
     type: http
     behavior: classical
@@ -207,7 +215,8 @@ rules:
   - IP-CIDR,192.168.100.0/24,🏠 家庭网络,no-resolve
   - IP-CIDR,100.64.0.0/10,🏠 家庭网络,no-resolve
   # Mihomo 从上到下匹配；本仓库维护的覆盖规则必须先于所有第三方规则集。
-  # ignore 为明确直连覆盖，proxy 为明确代理覆盖。
+  # reject 为明确拦截覆盖（走 🛑 广告拦截，默认 REJECT），ignore 为明确直连覆盖，proxy 为明确代理覆盖。
+  - RULE-SET,myreject,🛑 广告拦截
   - RULE-SET,myignore,DIRECT
   - RULE-SET,myproxy,🪜 代理流量
   - RULE-SET,private,DIRECT

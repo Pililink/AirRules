@@ -1,0 +1,17 @@
+# 自维护拦截规则集，对应 RULE-SET,myreject → 🛑 广告拦截（默认 REJECT，面板可切 DIRECT 临时放行）。
+# 优先级置于 myignore / myclaude / myproxy / myai 及所有第三方规则集之前，
+# 避免被上游 UnBan / ChinaDomain / 代理规则提前截胡。
+# 仅收录确定无需放行的遥测/追踪端点，功能性域名与易误伤的根域不写入。
+
+# ---- T3 Code 遥测与链路追踪 ----
+# 产品使用遥测（PostHog 代理，默认开启：/batch/ 上报心跳、事件、模型/Token 统计）
+DOMAIN,ingest.t3.codes
+# T3 Connect 中继 OTLP 链路追踪（Axiom 接入点；精确到单主机，不拦 axiom.co 整域）
+DOMAIN,us-east-1.aws.edge.axiom.co
+# Clerk 认证 SDK 遥测与内部日志上报（不影响 clerk.t3.codes 正常登录）
+DOMAIN,clerk-telemetry.com
+# 如完全不需要 T3 Connect 远程访问 / 手机端互联，可取消以下注释：
+# DOMAIN,relay.t3.codes
+# DOMAIN,clerk.t3.codes
+# DOMAIN,app.t3.codes
+# DOMAIN,nightly.app.t3.codes

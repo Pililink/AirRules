@@ -71,7 +71,7 @@ AI 分组默认使用自建 AI 出口（见下文「填充自建 AI 出口」）
   - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam / Epic` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前
   - `🎮 游戏服务` 补充 blackmatrix7 平台规则（No_Resolve）：Blizzard、Battle、EA、Riot、Ubisoft、UBI、Rockstar、HoYoverse、Garena、Gog、2KGames、Supercell；其中国服域名（`.cn`、`163.com`、`netease.com`）由前置 ChinaDomain 直连。PS/PSN 已从该组拆出，见下文「PSN 服务分组」
   - `clash/ruleset/speedtest.list` 补充 blackmatrix7 Speedtest 未覆盖的测速域名（来源 SukkaW），与上游同归 `📈 网络测试`
-  - `clash/ruleset/ignore.list` 和 `clash/ruleset/proxy.list` 作为自定义直连/代理覆盖规则，优先级高于 ACL4SSR 通用代理规则
+  - `clash/ruleset/reject.list`、`clash/ruleset/ignore.list` 和 `clash/ruleset/proxy.list` 作为自定义拦截/直连/代理覆盖规则，优先级高于 ACL4SSR 通用规则（`reject.list` 走 `🛑 广告拦截`，默认 `REJECT`）
 
 ### PSN 服务分组（`🕹️ PSN 服务`）
 
@@ -102,7 +102,7 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
 ## 使用方式（简要）
 
 - 每次修改任一 Clash 模板（`base-clash-ruleset.yaml`，或 AB / AC / ABC 的 `2-` / `3-subscription-*.yaml`）后，确保 Clash 重新加载配置；公共规则（如 PSN、AI）需四个模板同步修改（仓库不带 CI，全靠人工核对）。
-- 自维护规则集（`psn.list` / `ai.list` / `claude.list` / `ignore.list` / `proxy.list`）是通过 `raw.githubusercontent.com/<repo>/main/...` 拉取的，**改动必须先 push 到 `main` 才会被订阅拉到**；各 provider 的 `interval` 为 7200 秒（2 小时），本地测试可先将 `path` 指向本地文件。
+- 自维护规则集（`reject.list` / `psn.list` / `ai.list` / `claude.list` / `ignore.list` / `proxy.list`）是通过 `raw.githubusercontent.com/<repo>/main/...` 拉取的，**改动必须先 push 到 `main` 才会被订阅拉到**；各 provider 的 `interval` 为 7200 秒（2 小时），本地测试可先将 `path` 指向本地文件。
 - 更新订阅或远程规则前可先检查 `rule-providers` 链接是否可达。
 - 对于远程规则文件变化，确认 `path` 目录（如 `./rule_provider/`、`./proxy_provider/`）存在对应文件或能被规则源自动更新。
 
@@ -134,6 +134,7 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
 - **`ai.list` 健康检查**（199 → 184 条，−15）：DNS（AliDNS DoH，避开本地污染）+ NS 委派 + 典型子域探测三重核对，删除 4 条死条目：`commandcode.dev`、`windsurf.build`（无委派、整域不存在）、`characterai.com`（NS 指向 afternic，域名在售，真站 `character.ai` 已单独列出）、`grazie.aws.intellij.net`（上一轮从 ACL4SSR `AI.yaml` 并进来的 4 条之一，实测 NXDOMAIN）；另删 11 条被同文件 `DOMAIN-KEYWORD` 完全覆盖的品牌后缀（`openai.com` / `opencode.ai` / `commandcode.*` / `codeium.*` / `perplexity.*` / `midjourney.com` / `elevenlabs.*`），删前已用模拟匹配确认 `openai.com` / `api.openai.com` / `auth.openai.com` 等仍被 keyword 命中。保留 8 条 apex 无 A 记录但 NS 委派正常的 CDN/API 后缀（`oaiusercontent.com` → `files.` 有记录、`codebuddy.ai` → `www.`/`api.` 有记录、`poecdn.net`、`play.ht`、`manuscdn.com`、`skyworkcdn.com`、`codeiumdata.com`、`cursorapi.com`）。核查同时确认：`ai.list` 无重复条目、0 条被 `myignore` 抢占、与 `claude.list` 无重叠
 - **删除 Loon / Surfboard 两端**：`loon/`（AC 模板 + `sub-store-fill-loon-proxies.js` + 2 个 list）与 `Surfboard/`（模板 + 2 个 list）整体移除，`script/test-sub-store-file-scripts.js` 里对应的 Loon 用例一并删除。仓库现在只维护 Clash / mihomo 一种配置形态
 - **移除 sing-box 链路**：`sing-box/`（config 模板、`rules_json/` 源、`rules_srs/` 编译产物、`sub-store-merge-airrules.js`）整体删除。原因：官方 sing-box 没有 `proxy-providers` + `filter` 等价物，模板里地区组只能是占位符，实际使用成本最高；且它是 `ai.list` 必须手工双向镜像到 `rules_json/ai.json` 的唯一原因。删后 AI 域名只维护 `clash/ruleset/ai.list` 一处。配套：`.github/workflows/`（原 `compile-rules.yml`，兼做 sing-box 编译、Clash 校验与编译产物自动回写）整体移除，仓库不再使用 GitHub Actions，一致性靠人工核对
+- **新增自维护拦截规则集（`clash/ruleset/reject.list` → `myreject` → `🛑 广告拦截`）**：五份 Clash 模板（base / AB / AC / ABC / free）同步接入 `myreject` provider 并置于自定义覆盖规则最前（`myreject → myignore → ...`），首批收录 T3 Code 遥测与追踪端点（`ingest.t3.codes`、`us-east-1.aws.edge.axiom.co`、`clerk-telemetry.com`），均精确到单主机，不影响 `axiom.co` 控制台与 `clerk.t3.codes` 正常登录
 
 ## 节点体检脚本
 
