@@ -15,9 +15,9 @@ DOMAIN-SUFFIX,gitee.com
 DOMAIN-SUFFIX,dqy.ink
 DOMAIN-SUFFIX,tailscale.com
 DOMAIN-SUFFIX,duckcoding.ai
-IP-CIDR,100.64.0.0/10
-IP-CIDR,115.190.88.0/21
-IP-CIDR,115.190.80.0/21
+IP-CIDR,100.64.0.0/10,no-resolve
+IP-CIDR,115.190.88.0/21,no-resolve
+IP-CIDR,115.190.80.0/21,no-resolve
 DOMAIN-SUFFIX,todesk.com
 DOMAIN-SUFFIX,kylinlot.com
 DOMAIN-SUFFIX,oray.com

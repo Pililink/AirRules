@@ -369,8 +369,8 @@ rule-providers:
     type: http
     behavior: classical
     format: yaml
-    path: ./rule_provider/blackmatrix7-steam.yaml
-    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Steam/Steam.yaml"
+    path: ./rule_provider/blackmatrix7-steam-no-resolve.yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Steam/Steam_No_Resolve.yaml"
     interval: 86400
 
   game-nintendo:

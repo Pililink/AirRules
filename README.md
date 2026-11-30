@@ -68,7 +68,7 @@ AI 分组默认使用自建 AI 出口（见下文「填充自建 AI 出口」）
   - `📲 电报消息 / 🎮 游戏服务 / 🕹️ PSN 服务 / 🍎 苹果服务 / 🪟 微软服务 / 🇬 谷歌服务` 按用途分流（`🕹️ PSN 服务` 默认 `REJECT`，见下文「PSN 服务分组」）
   - 规则源使用 ACL4SSR 的 `LocalAreaNetwork / UnBan / BanAD / BanProgramAD / ChinaDomain / ChinaIp` 以及常用服务规则集
   - 代理域名改用 [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules) `proxy.txt`（`behavior: domain`，每日更新）替代 ACL4SSR `ProxyGFWlist`
-  - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam / Epic` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前
+  - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam(No_Resolve) / Epic` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前
   - `🎮 游戏服务` 补充 blackmatrix7 平台规则（No_Resolve）：Blizzard、Battle、EA、Riot、Ubisoft、UBI、Rockstar、HoYoverse、Garena、Gog、2KGames、Supercell；其中国服域名（`.cn`、`163.com`、`netease.com`）由前置 ChinaDomain 直连。PS/PSN 已从该组拆出，见下文「PSN 服务分组」
   - `clash/ruleset/speedtest.list` 补充 blackmatrix7 Speedtest 未覆盖的测速域名（来源 SukkaW），与上游同归 `📈 网络测试`
   - `clash/ruleset/reject.list`、`clash/ruleset/ignore.list` 和 `clash/ruleset/proxy.list` 作为自定义拦截/直连/代理覆盖规则，优先级高于 ACL4SSR 通用规则（`reject.list` 走 `🛑 广告拦截`，默认 `REJECT`）
@@ -135,6 +135,10 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
 - **删除 Loon / Surfboard 两端**：`loon/`（AC 模板 + `sub-store-fill-loon-proxies.js` + 2 个 list）与 `Surfboard/`（模板 + 2 个 list）整体移除，`script/test-sub-store-file-scripts.js` 里对应的 Loon 用例一并删除。仓库现在只维护 Clash / mihomo 一种配置形态
 - **移除 sing-box 链路**：`sing-box/`（config 模板、`rules_json/` 源、`rules_srs/` 编译产物、`sub-store-merge-airrules.js`）整体删除。原因：官方 sing-box 没有 `proxy-providers` + `filter` 等价物，模板里地区组只能是占位符，实际使用成本最高；且它是 `ai.list` 必须手工双向镜像到 `rules_json/ai.json` 的唯一原因。删后 AI 域名只维护 `clash/ruleset/ai.list` 一处。配套：`.github/workflows/`（原 `compile-rules.yml`，兼做 sing-box 编译、Clash 校验与编译产物自动回写）整体移除，仓库不再使用 GitHub Actions，一致性靠人工核对
 - **新增自维护拦截规则集（`clash/ruleset/reject.list` → `myreject` → `🛑 广告拦截`）**：五份 Clash 模板（base / AB / AC / ABC / free）同步接入 `myreject` provider 并置于自定义覆盖规则最前（`myreject → myignore → ...`），首批收录 T3 Code 遥测与追踪端点（`ingest.t3.codes`、`us-east-1.aws.edge.axiom.co`、`clerk-telemetry.com`），均精确到单主机，不影响 `axiom.co` 控制台与 `clerk.t3.codes` 正常登录
+- **修复高优规则触发提前 DNS 解析，并过滤 B 机场低质自动优选节点**：
+  - `clash/ruleset/ignore.list` 第 18–20 行 3 条 `IP-CIDR`（`100.64.0.0/10`、`115.190.88.0/21`、`115.190.80.0/21`）补全 `,no-resolve`，避免在顶层 `RULE-SET,myignore` 处对所有未命中前 5 条的域名触发提前本地解析
+  - 四份对齐 Clash 模板（base / AB / AC / ABC）的 `game-steam` provider 统一切换为 blackmatrix7 `Steam_No_Resolve.yaml`（`path: ./rule_provider/blackmatrix7-steam-no-resolve.yaml`），消除 12 条无 `no-resolve` 的 `IP-CIDR`，与其余 blackmatrix7 游戏规则集保持一致
+  - AB / ABC 模板的 B 机场 8 个地区 `url-test` 分组（`B-香港节点` ～ `B-其他地区`）追加 `exclude-filter` 排除 `免费|下载专用` 节点，避免自动优选落在免费或下载专用节点上（`B全线路自选` 仍保留全量供手动选用）
 
 ## 节点体检脚本
 
