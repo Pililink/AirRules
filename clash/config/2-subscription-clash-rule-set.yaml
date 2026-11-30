@@ -199,7 +199,7 @@ proxy-groups:
       interval: 120,
       tolerance: 50,
       use: [A机场],
-      filter: "(?i)(欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands)",
+      filter: "(?i)(欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$)))",
     }
   - {
       name: A-其他地区,
@@ -208,7 +208,7 @@ proxy-groups:
       interval: 120,
       tolerance: 50,
       use: [A机场],
-      exclude-filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|KR|Korea|首尔|新加坡|SG|Singapore|美国|美|US|USA|UnitedStates|America|台湾|TW|Taiwan|台北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands)",
+      exclude-filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|韩|KR|Korea|首尔|新加坡|狮城|坡|SG|Singapore|美国|美|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|达拉斯|凤凰城|纽约|芝加哥|台湾|TW|Taiwan|台北|新北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$)))",
     }
 
   # --- B 机场线路层：地区组 ---
@@ -279,8 +279,7 @@ proxy-groups:
       interval: 120,
       tolerance: 50,
       use: [B机场],
-      filter: "(?i)(欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Nether\
-        lands)",
+      filter: "(?i)(欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$)))",
       exclude-filter: "(?i)(免费|下载专用)",
     }
   - {
@@ -290,11 +289,7 @@ proxy-groups:
       interval: 120,
       tolerance: 50,
       use: [B机场],
-      exclude-filter: "(?i)(香港|HK|HKG|Hong
-        Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|KR|Korea|首尔|新加坡|SG|Singapore|美国|美|US\
-        |USA|United
-        States|America|台湾|TW|Taiwan|台北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|\
-        法国|FR|France|荷兰|NL|Netherlands|免费|下载专用)",
+      exclude-filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|韩|KR|Korea|首尔|新加坡|狮城|坡|SG|Singapore|美国|美|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|达拉斯|凤凰城|纽约|芝加哥|台湾|TW|Taiwan|台北|新北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$))|免费|下载专用)",
     }
 
 rule-providers:
