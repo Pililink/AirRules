@@ -609,8 +609,8 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("SUBSTORE_BASE_URL", ""),
         help="Sub-Store 基础地址（含路径密钥），默认读环境变量 SUBSTORE_BASE_URL",
     )
-    p.add_argument("--source", help="源订阅名，多个用英文逗号分隔，如 ikuuu 或 ikuuu,Qcloud")
-    p.add_argument("--target", help="写入的 Sub-Store 本地订阅名，如 ikuuu-best")
+    p.add_argument("--source", help="源订阅名，多个用英文逗号分隔，如 sub-a 或 sub-a,sub-b")
+    p.add_argument("--target", help="写入的 Sub-Store 本地订阅名，如 ai-google")
     p.add_argument("--filter", help="仅测试名称匹配该正则的节点")
     p.add_argument("--exclude", help="排除名称匹配该正则的节点")
     p.add_argument("--parallel", type=int, default=4, help="并发临时 mihomo 数（默认 4）")

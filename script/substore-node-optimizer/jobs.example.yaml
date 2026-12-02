@@ -10,24 +10,24 @@ defaults:
   min_nodes: 3      # 防清空熔断阈值：通过节点少于 3 个时不覆盖 Sub-Store
 
 jobs:
-  # 任务 1：B 机场（ikuuu）优选——保留所有零丢包低延迟节点并按速度排序（含香港等低延迟节点）
-  - sources: [ikuuu]
-    target: ikuuu-best
+  # 任务 1：机场 B 优选——保留所有零丢包低延迟节点并按速度排序（含香港等低延迟节点）
+  - sources: [airport-b]
+    target: airport-b-best
     exclude: "免费|下载专用"
     check_google: false
     min_nodes: 5
 
-  # 任务 2：A 机场（Qcloud）优选——剔除失活节点并按速度排序
-  - sources: [Qcloud]
-    target: Qcloud-best
+  # 任务 2：机场 A 优选——剔除失活节点并按速度排序
+  - sources: [airport-a]
+    target: airport-a-best
     check_google: false
     min_nodes: 5
 
   # 任务 3（可选）：Google / AI 地区解锁优选——只保留通过 notebooklm 地区检测的节点
   # 注意：香港节点通常会被 Google 判为 UNSUPPORTED，故单独生成给 🤖 人工智能 / 🇬 谷歌服务使用
-  - sources: [ikuuu, Qcloud]
-    target: ai-google-ok
+  - sources: [airport-b, airport-a]
+    target: ai-google
     exclude: "免费|下载专用|香港|HK|HKG"
     check_google: true
-    max_ms: 1200
+    max_ms: 2000
     min_nodes: 3

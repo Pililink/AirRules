@@ -57,7 +57,7 @@ docker compose logs -f
 docker compose restart
 
 # 单次演练某个订阅
-docker compose run --rm substore-optimizer --source ikuuu --target ikuuu-best --interval-seconds 0 --dry-run
+docker compose run --rm substore-optimizer --source airport-a --target airport-a-best --interval-seconds 0 --dry-run
 
 # 停止并移除容器
 docker compose down
