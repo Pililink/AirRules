@@ -20,3 +20,5 @@ proxy_provider/
 
 # ---- 本地测试产物 ----
 *.log
+script/substore-node-optimizer/jobs.yaml
+script/substore-node-optimizer/.env

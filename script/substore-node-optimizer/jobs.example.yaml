@@ -1,0 +1,33 @@
+# 复制为 jobs.yaml 后按需修改（jobs.yaml 已加入 .gitignore，不会提交到仓库）
+# Sub-Store 地址建议通过环境变量 SUBSTORE_BASE_URL 传入，避免把密钥路径写入文件。
+
+defaults:
+  parallel: 4       # 并发临时 mihomo 数（不建议 >4，避免机场并发限流误杀）
+  rounds: 3         # 每个节点测 3 次延迟取中位数
+  timeout: 5.0      # 单次探活超时（秒）
+  max_loss: 0       # 0 = 3 次全通才保留，直接剔除偶发抽风节点
+  max_ms: 1500      # 中位延迟上限（ms）
+  min_nodes: 3      # 防清空熔断阈值：通过节点少于 3 个时不覆盖 Sub-Store
+
+jobs:
+  # 任务 1：B 机场（ikuuu）优选——保留所有零丢包低延迟节点并按速度排序（含香港等低延迟节点）
+  - sources: [ikuuu]
+    target: ikuuu-best
+    exclude: "免费|下载专用"
+    check_google: false
+    min_nodes: 5
+
+  # 任务 2：A 机场（Qcloud）优选——剔除失活节点并按速度排序
+  - sources: [Qcloud]
+    target: Qcloud-best
+    check_google: false
+    min_nodes: 5
+
+  # 任务 3（可选）：Google / AI 地区解锁优选——只保留通过 notebooklm 地区检测的节点
+  # 注意：香港节点通常会被 Google 判为 UNSUPPORTED，故单独生成给 🤖 人工智能 / 🇬 谷歌服务使用
+  - sources: [ikuuu, Qcloud]
+    target: ai-google-ok
+    exclude: "免费|下载专用|香港|HK|HKG"
+    check_google: true
+    max_ms: 1200
+    min_nodes: 3

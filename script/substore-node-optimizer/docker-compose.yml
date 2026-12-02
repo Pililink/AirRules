@@ -1,0 +1,18 @@
+services:
+  substore-optimizer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: substore-node-optimizer
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./jobs.yaml:/app/jobs.yaml:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
