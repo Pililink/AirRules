@@ -321,7 +321,7 @@ base 只有一个机场 provider（`机场1`），各地区分组（`🇺🇸 �
 
 - `names`（或 `name1` / `name2`）：自定义各 provider 名称（同时作为节点前缀），多个用 `|` 分隔，如 `&names=主机场|备用机场`（避免在名称中带「香港/日本/美国」等地区关键词，否则会被地区 `filter` 误命中）
 - `prefix`：是否添加 `override.additional-prefix`，多订阅默认 `true`、单订阅默认 `false`，可传 `prefix=false` 关闭
-- `ai` / `ai_dialer_proxy` / `ai_provider`：与 `sub-store-fill-ai-provider.js` 相同，按需填充自建 AI 出口
+- `ai` / `ai_dialer_proxy` / `ai_provider`：与 `sub-store-fill-ai-provider.js` 相同，按需填充自建 AI 出口；**未传入 `ai` 时默认自动移除空的 `AI出口` provider 及 `🛫 AI出口节点` / `🔗 AI前置节点` 分组**（`🤖 人工智能` 与 `🧠 Claude` 自动以 `🇺🇸 美国节点` 为首位，无需手动改选；如需保留空占位可传 `keep_ai=true`）
 
 > 注意：不要使用 `?url=` 传订阅地址——Sub-Store 将 `url` 保留用于覆盖远程模板文件本身（`/share/file` 下会直接返回 400）。如需在客户端显示剩余流量，`/api/file` 链接可追加 Sub-Store 原生 `&subInfoUrl=<订阅URL编码>`（`/share/file` 禁用该参数）。
 

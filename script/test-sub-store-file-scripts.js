@@ -317,7 +317,9 @@ function baseQueryTemplate() {
       },
     },
     "proxy-groups": [
-      { name: "🚀 节点选择", type: "select", proxies: ["🇭🇰 香港节点", "🇺🇸 美国节点"] },
+      { name: "🚀 节点选择", type: "select", proxies: ["🇭🇰 香港节点", "🇺🇸 美国节点", "🛫 AI出口节点", "🎯 全球直连"] },
+      { name: "🤖 人工智能", type: "select", proxies: ["🛫 AI出口节点", "🇺🇸 美国节点", "🇭🇰 香港节点"] },
+      { name: "🧠 Claude", type: "select", proxies: ["🛫 AI出口节点", "🇺🇸 美国节点", "🇭🇰 香港节点"] },
       { name: "🛫 AI出口节点", type: "fallback", use: ["AI出口"] },
       { name: "🔗 AI前置节点", type: "select", proxies: ["🇺🇸 美国节点", "🎯 全球直连"] },
       { name: "🏠 家庭网络", type: "select", proxies: ["DIRECT"] },
@@ -340,19 +342,39 @@ const baseSingle = JSON.parse(
     },
   }),
 );
-assert.deepEqual(Object.keys(baseSingle["proxy-providers"]), ["机场1", "AI出口"]);
+assert.deepEqual(Object.keys(baseSingle["proxy-providers"]), ["机场1"]);
 assert.equal(
   baseSingle["proxy-providers"]["机场1"].url,
   "https://sub.example.com/token/download/collection/my%20group?target=ClashMeta",
 );
 assert.equal(baseSingle["proxy-providers"]["机场1"].path, "./proxy_provider/air1.yaml");
 assert.equal(baseSingle["proxy-providers"]["机场1"].override, undefined);
+assert.equal(
+  baseSingle["proxy-groups"].some((item) => item.name === "🛫 AI出口节点" || item.name === "🔗 AI前置节点"),
+  false,
+);
+assert.equal(
+  baseSingle["proxy-groups"].some((item) => item.name === "🏠 家庭网络"),
+  true,
+);
+assert.deepEqual(
+  Array.from(baseSingle["proxy-groups"].find((item) => item.name === "🚀 节点选择").proxies),
+  ["🇭🇰 香港节点", "🇺🇸 美国节点", "🎯 全球直连"],
+);
+assert.deepEqual(
+  Array.from(baseSingle["proxy-groups"].find((item) => item.name === "🤖 人工智能").proxies),
+  ["🇺🇸 美国节点", "🇭🇰 香港节点"],
+);
+assert.deepEqual(
+  Array.from(baseSingle["proxy-groups"].find((item) => item.name === "🧠 Claude").proxies),
+  ["🇺🇸 美国节点", "🇭🇰 香港节点"],
+);
 assert.deepEqual(
   Array.from(baseSingle["proxy-groups"].find((item) => item.name === "🇭🇰 香港节点").use),
   ["机场1"],
 );
 
-// 2. 多订阅：重复 ?sub=...（Express 数组）自动展开 proxy-providers、path、前缀与所有地区组 use。
+// 2. 多订阅：重复 ?sub=...（Express 数组）自动展开 proxy-providers、path、前缀与所有地区组 use；keep_ai=true 可保留空 AI出口。
 const baseMultiArray = JSON.parse(
   runFileScript("clash/config/sub-store-fill-base-query.js", {
     files: [baseQueryTemplate()],
@@ -363,6 +385,7 @@ const baseMultiArray = JSON.parse(
             "https://sub.example.com/token/download/a?target=ClashMeta",
             "https://sub.example.com/token/download/b?target=ClashMeta",
           ],
+          keep_ai: "true",
         },
       },
     },
@@ -440,7 +463,7 @@ const baseIndexed = JSON.parse(
     },
   }),
 );
-assert.deepEqual(Object.keys(baseIndexed["proxy-providers"]), ["机场1", "机场2", "机场3", "AI出口"]);
+assert.deepEqual(Object.keys(baseIndexed["proxy-providers"]), ["机场1", "机场2", "机场3"]);
 assert.equal(baseIndexed["proxy-providers"]["机场3"].path, "./proxy_provider/air3.yaml");
 assert.equal(baseIndexed["proxy-providers"]["机场1"].override, undefined);
 assert.equal(baseIndexed["proxy-providers"]["机场2"].override, undefined);
@@ -468,7 +491,7 @@ const baseOverrideDefault = JSON.parse(
     options: { _req: { query: { sub: "https://override.example/sub" } } },
   }),
 );
-assert.deepEqual(Object.keys(baseOverrideDefault["proxy-providers"]), ["机场1", "AI出口"]);
+assert.deepEqual(Object.keys(baseOverrideDefault["proxy-providers"]), ["机场1"]);
 assert.equal(baseOverrideDefault["proxy-providers"]["机场1"].url, "https://override.example/sub");
 
 const baseFallbackArgs = runFileScript("clash/config/sub-store-fill-base-query.js", {

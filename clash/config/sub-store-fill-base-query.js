@@ -7,9 +7,10 @@
 // - names / name1, name2, ...    : 可选，自定义各订阅 provider 名称（同时作为节点前缀），多个用 | 分隔或重复传参
 // - prefix / add_prefix          : 可选，是否添加 Mihomo additional-prefix 防重名；多订阅默认 true，单订阅默认 false
 // - provider                     : 可选，模板基础 provider 名，默认 "机场1"
-// - ai / ai_url                  : 可选，自建 AI 出口订阅完整 HTTP(S) URL
+// - ai / ai_url                  : 可选，自建 AI 出口订阅完整 HTTP(S) URL；未传入时自动移除模板中空的 AI出口 与相关策略组
 // - ai_dialer_proxy              : 可选，改写 AI 出口链式前置（模板内策略组名或 DIRECT）
 // - ai_provider                  : 可选，AI 出口 provider 名，默认 "AI出口"
+// - keep_ai                      : 可选，未传 ai 时是否仍保留空的 AI出口 与相关策略组，默认 false
 //
 // 注意：不要把订阅参数命名为 url（Sub-Store /api/file 保留 url 用于覆盖模板文件地址，/share/file 会直接拦截返回 400）。
 const args = typeof $arguments !== "undefined" && $arguments ? $arguments : {};
@@ -264,18 +265,22 @@ if (Array.isArray(yaml["proxy-groups"])) {
   }
 }
 
-// 可选：同步支持通过 URL 参数填充自建 AI 出口与链式前置。
+// 可选：同步支持通过 URL 参数填充自建 AI 出口与链式前置；
+// 未传入 ai 且模板中 AI 出口为空时，默认自动移除 AI出口 provider 与 🛫 AI出口节点 / 🔗 AI前置节点，
+// 使 🤖 人工智能 / 🧠 Claude 自动以 🇺🇸 美国节点 为首位，避免落入空的 COMPATIBLE 组。
 const aiRaw = getSingleParam("ai", "ai_url");
 const aiDialerProxy = normalizeText(getSingleParam("ai_dialer_proxy", "dialer-proxy"));
 const aiProviderName = normalizeText(getSingleParam("ai_provider")) || "AI出口";
+const keepAi = parseBoolParam(getSingleParam("keep_ai", "keep-ai"), false);
+const existingAiProvider = yaml["proxy-providers"]?.[aiProviderName];
+const hasExistingAiUrl = Boolean(String(existingAiProvider?.url || "").trim());
 
 if (aiRaw || aiDialerProxy) {
-  const aiProvider = yaml["proxy-providers"]?.[aiProviderName];
-  if (!aiProvider) {
+  if (!existingAiProvider) {
     throw new Error(`Missing proxy-provider: ${aiProviderName}`);
   }
   if (aiRaw) {
-    aiProvider.url = normalizeHttpUrl(aiRaw, `proxy-provider ${aiProviderName}`);
+    existingAiProvider.url = normalizeHttpUrl(aiRaw, `proxy-provider ${aiProviderName}`);
   }
   if (aiDialerProxy) {
     const exists = aiDialerProxy === "DIRECT"
@@ -283,10 +288,40 @@ if (aiRaw || aiDialerProxy) {
     if (!exists) {
       throw new Error(`Missing proxy-group for dialer-proxy: ${aiDialerProxy}`);
     }
-    aiProvider.override = {
-      ...(aiProvider.override || {}),
+    existingAiProvider.override = {
+      ...(existingAiProvider.override || {}),
       "dialer-proxy": aiDialerProxy,
     };
+  }
+} else if (!keepAi && existingAiProvider && !hasExistingAiUrl) {
+  const removedGroups = new Set(["🛫 AI出口节点", "🔗 AI前置节点"]);
+  const providerDialer = existingAiProvider.override?.["dialer-proxy"];
+  if (providerDialer && providerDialer !== "DIRECT") {
+    removedGroups.add(providerDialer);
+  }
+  delete yaml["proxy-providers"][aiProviderName];
+
+  if (Array.isArray(yaml["proxy-groups"])) {
+    for (const group of yaml["proxy-groups"]) {
+      if (Array.isArray(group?.use) && group.use.includes(aiProviderName)) {
+        group.use = group.use.filter((item) => item !== aiProviderName);
+        if (
+          !group.use.length
+          && (!Array.isArray(group.proxies) || !group.proxies.length)
+          && group.name
+        ) {
+          removedGroups.add(group.name);
+        }
+      }
+    }
+    yaml["proxy-groups"] = yaml["proxy-groups"].filter(
+      (group) => !removedGroups.has(group?.name),
+    );
+    for (const group of yaml["proxy-groups"]) {
+      if (Array.isArray(group?.proxies)) {
+        group.proxies = group.proxies.filter((item) => !removedGroups.has(item));
+      }
+    }
   }
 }
 
