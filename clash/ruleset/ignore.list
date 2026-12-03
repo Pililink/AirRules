@@ -51,3 +51,9 @@ PROCESS-NAME,GameViewer.exe
 PROCESS-NAME,GameViewerServer.exe
 PROCESS-NAME,GameViewerService.exe
 PROCESS-NAME,GameViewerHealthd.exe
+# QQ / NapCat 核心传输及上报域名保持直连，避免被 program-ads 误拦触发风控掉线
+DOMAIN-SUFFIX,bugly.qq.com
+DOMAIN-SUFFIX,report.qq.com
+DOMAIN-SUFFIX,monitor.qq.com
+DOMAIN-SUFFIX,dp3.qq.com
+DOMAIN-SUFFIX,tfogc.com
