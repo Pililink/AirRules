@@ -14,11 +14,17 @@ __pycache__/
 .venv/
 
 # ---- Mihomo / Clash 本地运行时目录 ----
-# rule-providers 与 proxy-providers 的缓存文件由客户端生成，不入库
+# rule-providers、proxy-providers 与 tsnet 状态目录由客户端生成，不入库
 rule_provider/
 proxy_provider/
+tailscale/
 
-# ---- 本地测试产物 ----
+# ---- 本地测试产物与敏感配置 ----
 *.log
+*.csv
+*.tmp
+_tmp_*
+.env
+.env.*
+!.env.example
 script/substore-node-optimizer/jobs.yaml
-script/substore-node-optimizer/.env

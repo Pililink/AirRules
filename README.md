@@ -300,6 +300,31 @@ base 只有一个机场 provider（`机场1`），各地区分组（`🇺🇸 �
 
 不需要家庭网络的设备可另建一份不添加脚本 ③ 的文件。订阅地址与 `ts_auth_key` 只保存在私有 Sub-Store 中。
 
+#### 动态传参版（URL 参数传入单/多订阅）
+
+如果不想为每个机场分别建 `base-*` 文件，可以只建 **1 个** Sub-Store 文件（来源仍为 `base-clash-ruleset.yaml`），脚本改挂：
+
+`https://raw.githubusercontent.com/Pililink/AirRules/refs/heads/main/clash/config/sub-store-fill-base-query.js#noCache`
+
+参数优先级为 **请求 URL query（`$options._req.query`）> `$options` > 脚本 `#...` 默认值**，支持 `/api/file/<文件名>` 与 `/share/file/<文件名>` 两种访问路径（URL 值均需先做 `encodeURIComponent`）：
+
+- **单订阅**：
+  `https://<Sub-Store 地址>/<路径>/api/file/base?sub=<订阅URL编码>`
+- **多订阅聚合**（三种写法任选其一，自动克隆为 `机场1` / `机场2` / … 并合并进全部地区组的 `use`，默认加 `[机场1] ` / `[机场2] ` 节点前缀防重名）：
+  - 重复参数：`?sub=<URL1编码>&sub=<URL2编码>`
+  - `|` 分隔：`?sub=<URL1编码>|<URL2编码>`
+  - 编号参数：`?sub1=<URL1编码>&sub2=<URL2编码>`
+- **通过 Share 链接对外通用**（不暴露后端路径）：
+  `https://<Sub-Store 地址>/share/file/base?token=<分享token>&sub=<订阅URL编码>`
+
+可选参数：
+
+- `names`（或 `name1` / `name2`）：自定义各 provider 名称（同时作为节点前缀），多个用 `|` 分隔，如 `&names=主机场|备用机场`（避免在名称中带「香港/日本/美国」等地区关键词，否则会被地区 `filter` 误命中）
+- `prefix`：是否添加 `override.additional-prefix`，多订阅默认 `true`、单订阅默认 `false`，可传 `prefix=false` 关闭
+- `ai` / `ai_dialer_proxy` / `ai_provider`：与 `sub-store-fill-ai-provider.js` 相同，按需填充自建 AI 出口
+
+> 注意：不要使用 `?url=` 传订阅地址——Sub-Store 将 `url` 保留用于覆盖远程模板文件本身（`/share/file` 下会直接返回 400）。如需在客户端显示剩余流量，`/api/file` 链接可追加 Sub-Store 原生 `&subInfoUrl=<订阅URL编码>`（`/share/file` 禁用该参数）。
+
 ### 6. 可选：新增自定义分流分组
 
 不改模板，在 Sub-Store 文件上追加脚本即可新增一个 `select` 策略组，并为它挂上一个或多个规则源（放在机场填充脚本之后；需要多个分组时重复添加该脚本）：

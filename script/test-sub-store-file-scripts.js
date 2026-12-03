@@ -13,13 +13,14 @@ const jsonYaml = {
   },
 };
 
-function runFileScript(relativePath, { content, files, arguments: args }) {
+function runFileScript(relativePath, { content, files, arguments: args, options }) {
   const context = {
     $arguments: args || {},
     $files: files || [],
     ProxyUtils: { yaml: jsonYaml },
   };
   if (content !== undefined) context.$content = content;
+  if (options !== undefined) context.$options = options;
 
   const script = fs.readFileSync(path.join(root, relativePath), "utf8");
   vm.runInNewContext(script, context, { filename: relativePath });
@@ -295,6 +296,238 @@ assert.throws(
     arguments: { name: "📺 Twitch", url: twitchYaml, like: "不存在" },
   }),
   /Missing proxy-group to copy from/,
+);
+
+function baseQueryTemplate() {
+  return JSON.stringify({
+    "proxy-providers": {
+      "机场1": {
+        type: "http",
+        url: "",
+        path: "./proxy_provider/air1.yaml",
+        interval: 21600,
+        "health-check": { enable: true, interval: 600 },
+      },
+      "AI出口": {
+        type: "http",
+        url: "",
+        path: "./proxy_provider/air1-ai.yaml",
+        interval: 3600,
+        override: { "dialer-proxy": "🔗 AI前置节点" },
+      },
+    },
+    "proxy-groups": [
+      { name: "🚀 节点选择", type: "select", proxies: ["🇭🇰 香港节点", "🇺🇸 美国节点"] },
+      { name: "🛫 AI出口节点", type: "fallback", use: ["AI出口"] },
+      { name: "🔗 AI前置节点", type: "select", proxies: ["🇺🇸 美国节点", "🎯 全球直连"] },
+      { name: "🏠 家庭网络", type: "select", proxies: ["DIRECT"] },
+      { name: "🇭🇰 香港节点", type: "fallback", use: ["机场1"], filter: "香港|HK" },
+      { name: "🇺🇸 美国节点", type: "fallback", use: ["机场1"], filter: "美国|US" },
+    ],
+  });
+}
+
+// 1. 单订阅：通过请求 URL query 传入，不加前缀，且保留已编码路径中的 %20。
+const baseSingle = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: {
+          sub: "https://sub.example.com/token/download/collection/my%20group?target=ClashMeta",
+        },
+      },
+    },
+  }),
+);
+assert.deepEqual(Object.keys(baseSingle["proxy-providers"]), ["机场1", "AI出口"]);
+assert.equal(
+  baseSingle["proxy-providers"]["机场1"].url,
+  "https://sub.example.com/token/download/collection/my%20group?target=ClashMeta",
+);
+assert.equal(baseSingle["proxy-providers"]["机场1"].path, "./proxy_provider/air1.yaml");
+assert.equal(baseSingle["proxy-providers"]["机场1"].override, undefined);
+assert.deepEqual(
+  Array.from(baseSingle["proxy-groups"].find((item) => item.name === "🇭🇰 香港节点").use),
+  ["机场1"],
+);
+
+// 2. 多订阅：重复 ?sub=...（Express 数组）自动展开 proxy-providers、path、前缀与所有地区组 use。
+const baseMultiArray = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: {
+          sub: [
+            "https://sub.example.com/token/download/a?target=ClashMeta",
+            "https://sub.example.com/token/download/b?target=ClashMeta",
+          ],
+        },
+      },
+    },
+  }),
+);
+assert.deepEqual(Object.keys(baseMultiArray["proxy-providers"]), ["机场1", "机场2", "AI出口"]);
+assert.equal(
+  baseMultiArray["proxy-providers"]["机场1"].url,
+  "https://sub.example.com/token/download/a?target=ClashMeta",
+);
+assert.equal(baseMultiArray["proxy-providers"]["机场1"].path, "./proxy_provider/air1.yaml");
+assert.equal(baseMultiArray["proxy-providers"]["机场1"].override["additional-prefix"], "[机场1] ");
+assert.equal(
+  baseMultiArray["proxy-providers"]["机场2"].url,
+  "https://sub.example.com/token/download/b?target=ClashMeta",
+);
+assert.equal(baseMultiArray["proxy-providers"]["机场2"].path, "./proxy_provider/air2.yaml");
+assert.equal(baseMultiArray["proxy-providers"]["机场2"].override["additional-prefix"], "[机场2] ");
+assert.deepEqual(
+  Array.from(baseMultiArray["proxy-groups"].find((item) => item.name === "🇭🇰 香港节点").use),
+  ["机场1", "机场2"],
+);
+assert.deepEqual(
+  Array.from(baseMultiArray["proxy-groups"].find((item) => item.name === "🇺🇸 美国节点").use),
+  ["机场1", "机场2"],
+);
+assert.deepEqual(
+  Array.from(baseMultiArray["proxy-groups"].find((item) => item.name === "🛫 AI出口节点").use),
+  ["AI出口"],
+);
+
+// 3. 多订阅：| 分隔 + 自定义 names + 可选 AI 出口与 dialer-proxy。
+const basePipeAndAi = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: {
+          sub: "https://airport-a.example/sub?k=1|https://airport-b.example/sub?k=2",
+          names: "主机场|备用机场",
+          ai: "https://sub.example.com/token/download/AI?target=ClashMeta",
+          ai_dialer_proxy: "DIRECT",
+        },
+      },
+    },
+  }),
+);
+assert.deepEqual(Object.keys(basePipeAndAi["proxy-providers"]), ["主机场", "备用机场", "AI出口"]);
+assert.equal(basePipeAndAi["proxy-providers"]["主机场"].override["additional-prefix"], "[主机场] ");
+assert.equal(basePipeAndAi["proxy-providers"]["备用机场"].override["additional-prefix"], "[备用机场] ");
+assert.equal(basePipeAndAi["proxy-providers"]["备用机场"].path, "./proxy_provider/air2.yaml");
+assert.equal(
+  basePipeAndAi["proxy-providers"]["AI出口"].url,
+  "https://sub.example.com/token/download/AI?target=ClashMeta",
+);
+assert.equal(basePipeAndAi["proxy-providers"]["AI出口"].override["dialer-proxy"], "DIRECT");
+assert.deepEqual(
+  Array.from(basePipeAndAi["proxy-groups"].find((item) => item.name === "🇭🇰 香港节点").use),
+  ["主机场", "备用机场"],
+);
+
+// 4. 编号参数 sub1/sub2/sub3 + prefix=false 关闭前缀。
+const baseIndexed = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: {
+          sub1: "https://a.example/1",
+          sub2: "https://b.example/2",
+          sub3: "https://c.example/3",
+          prefix: "false",
+        },
+      },
+    },
+  }),
+);
+assert.deepEqual(Object.keys(baseIndexed["proxy-providers"]), ["机场1", "机场2", "机场3", "AI出口"]);
+assert.equal(baseIndexed["proxy-providers"]["机场3"].path, "./proxy_provider/air3.yaml");
+assert.equal(baseIndexed["proxy-providers"]["机场1"].override, undefined);
+assert.equal(baseIndexed["proxy-providers"]["机场2"].override, undefined);
+
+// 5. 非 Node 后端重复 query 键被覆盖时，从 _req.url 兜底提取全部 sub。
+const baseRawUrlFallback = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        url: "/api/file/base?sub=https%3A%2F%2Fa.example%2Fs%3Fp%3D1&sub=https%3A%2F%2Fb.example%2Fs%3Fp%3D2",
+        query: { sub: "https://b.example/s?p=2" },
+      },
+    },
+  }),
+);
+assert.equal(baseRawUrlFallback["proxy-providers"]["机场1"].url, "https://a.example/s?p=1");
+assert.equal(baseRawUrlFallback["proxy-providers"]["机场2"].url, "https://b.example/s?p=2");
+
+// 6. 优先级：URL query 覆盖 $arguments 默认值；未传 query 时回退 $arguments；支持链式叠加 Tailscale。
+const baseOverrideDefault = JSON.parse(
+  runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    arguments: { sub: encodeURIComponent("https://default.example/sub") },
+    options: { _req: { query: { sub: "https://override.example/sub" } } },
+  }),
+);
+assert.deepEqual(Object.keys(baseOverrideDefault["proxy-providers"]), ["机场1", "AI出口"]);
+assert.equal(baseOverrideDefault["proxy-providers"]["机场1"].url, "https://override.example/sub");
+
+const baseFallbackArgs = runFileScript("clash/config/sub-store-fill-base-query.js", {
+  files: [baseQueryTemplate()],
+  arguments: { sub: encodeURIComponent("https://default.example/sub") },
+});
+const baseChainedTs = JSON.parse(
+  runFileScript("clash/config/sub-store-add-tailscale-proxy.js", {
+    content: baseFallbackArgs,
+    files: [baseQueryTemplate()],
+    arguments: tailscaleArgs,
+  }),
+);
+assert.equal(baseChainedTs["proxy-providers"]["机场1"].url, "https://default.example/sub");
+assert.equal(baseChainedTs.proxies[0].name, "🏠 Tailscale");
+
+// 7. 异常校验。
+assert.throws(
+  () => runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: { _req: { query: {} } },
+  }),
+  /Missing subscription URL/,
+);
+assert.throws(
+  () => runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: { _req: { query: { sub: "Qcloud" } } },
+  }),
+  /Invalid URL for subscription #1/,
+);
+assert.throws(
+  () => runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: { sub: ["https://a.example/1", "https://b.example/2"], names: "重复|重复" },
+      },
+    },
+  }),
+  /Duplicate provider name/,
+);
+assert.throws(
+  () => runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: { _req: { query: { sub: "https://a.example/1", names: "AI出口" } } },
+  }),
+  /Provider name conflicts with existing proxy-provider/,
+);
+assert.throws(
+  () => runFileScript("clash/config/sub-store-fill-base-query.js", {
+    files: [baseQueryTemplate()],
+    options: {
+      _req: {
+        query: { sub: "https://a.example/1", ai_dialer_proxy: "不存在" },
+      },
+    },
+  }),
+  /Missing proxy-group for dialer-proxy/,
 );
 
 console.log("Sub-Store chained file script tests passed");
