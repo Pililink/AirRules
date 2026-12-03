@@ -17,11 +17,11 @@
 
 `🤖 人工智能` 已设置为优先走 **自建 AI 出口**，其次 **美国节点**：
 
-- `🇺🇸 美国节点`：`type: url-test`
-  - 入口探测：`https://www.gstatic.com/generate_204`
+- `🇺🇸 美国节点`：`type: fallback`
+  - 入口探测：`https://www.gstatic.com/generate_204`（`expected-status: 204`）
   - 覆盖范围：通过 `filter` 匹配美国节点
-  - 刷新间隔：`interval: 120`
-- `🤖 人工智能` 的候选顺序为（base 模板；AB / AC / ABC 模板为 `🛫 AI出口节点` → 各机场`常用`组 → 各机场`全线路自选` → `🚀 节点选择`）：
+  - 探测参数：`interval: 180`、`timeout: 1200`、`max-failed-times: 1`、`lazy: true`
+- `🤖 人工智能` 的候选顺序为（base 模板；AB / AC / ABC 模板为 `🛫 AI出口节点` → `C-故障转移` / `C全线路自选`（AC/ABC）→ 各机场`常用`组 → 各机场`全线路自选` → `🚀 节点选择`）：
   1. `🛫 AI出口节点`
   2. `🇺🇸 美国节点`
   3. 其它地区分组（香港、日本、韩国、新加坡、台湾、欧洲、土耳其、印度、俄罗斯、其他）
@@ -61,7 +61,7 @@ AI 分组默认使用自建 AI 出口（见下文「填充自建 AI 出口」）
 
 ### 其他分组
 
-- 基础区域组仍使用 `url-test`，用于自动测试响应延迟与可用性。
+- 基础区域组使用 `fallback`（`expected-status: 204`、`interval: 180`、`timeout: 1200`、`max-failed-times: 1`、`lazy: true`），稳定锁定首个可用节点并在失活或高延迟超时时快速切换；AC / ABC 模板另为 C 机场提供 `C-故障转移` 自动故障转移组。
 - 关键用途规则：
   - `🚀 节点选择` 作为总入口
   - `🐟 漏网之鱼` 兜底全部流量
@@ -139,6 +139,12 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
   - `clash/ruleset/ignore.list` 第 18–20 行 3 条 `IP-CIDR`（`100.64.0.0/10`、`115.190.88.0/21`、`115.190.80.0/21`）补全 `,no-resolve`，避免在顶层 `RULE-SET,myignore` 处对所有未命中前 5 条的域名触发提前本地解析
   - 四份对齐 Clash 模板（base / AB / AC / ABC）的 `game-steam` provider 统一切换为 blackmatrix7 `Steam_No_Resolve.yaml`（`path: ./rule_provider/blackmatrix7-steam-no-resolve.yaml`），消除 12 条无 `no-resolve` 的 `IP-CIDR`，与其余 blackmatrix7 游戏规则集保持一致
   - AB / ABC 模板的 B 机场 8 个地区 `url-test` 分组（`B-香港节点` ～ `B-其他地区`）追加 `exclude-filter` 排除 `免费|下载专用` 节点，避免自动优选落在免费或下载专用节点上（`B全线路自选` 仍保留全量供手动选用）
+- **优化代理稳定性（6h 订阅防抖、地区组改 `fallback`、新增 `C-故障转移` 与定时监控）**：
+  - 四份对齐 Clash 模板（base / AB / AC / ABC）的机场 `proxy-providers` 刷新周期由 `interval: 300`（5 分钟）调整为 `21600`（6 小时），避免动态子域机场每 5 分钟因 `server` 域名变更触发 Mihomo 销毁重建全部节点并清空测速历史；所有 `proxy-providers.health-check` 补全 `timeout: 5000` 与 `lazy: true`
+  - 四份对齐模板的所有地区组由 `url-test` 切换为 `fallback`（`expected-status: 204`、`interval: 180`、`timeout: 1200`、`max-failed-times: 1`、`lazy: true`），`🛫 AI出口节点` 同步补全 `expected-status: 204`：既消除 `url-test` 延迟横跳，也避免 `max-failed-times: 3` 导致死节点滞留
+  - AC / ABC 模板新增 `C-故障转移`（`type: fallback`，`use: [C机场]`，同参数），放在 `C全线路自选` 之前供主控/AI/各服务组选用
+  - `clash/ruleset/ignore.list` 补全 `time.windows.com` 与 `time.apple.com` 直连，避免系统 NTP UDP 123 落入代理超时
+  - 新增 Windows 网络连通性定时监控脚本 `script/Monitor-ClashNetwork.ps1`，支持国内外 10 站点并发探测与 Mihomo 当前策略组/出口节点记录
 
 ## 节点体检脚本
 
@@ -154,6 +160,15 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
 ```
 
 > 实测教训：同一机场同一 /24 的 `美国01`（可用）与 `美国02`（被拦）在 ipinfo 里都显示 US —— 所以只能逐 IP 实测，不能按「美国节点」整体判断；延迟也与可用性无关。
+
+### 网络连通性定时监控脚本
+
+`script/Monitor-ClashNetwork.ps1`：并发探测常用国内外 10 个站点（百度/淘宝/B站/微信/知乎 + Google/GitHub/Cloudflare/YouTube/OpenAI），并自动读取本机 Mihomo API 记录当前 `🚀 节点选择`、`🤖 人工智能`、`🧠 Claude`、`🔗 AI前置节点` 的实际落点节点与耗时，追加写入 CSV 以便排查抖动与断连。
+
+```powershell
+# 单次探测并写入默认日志（%LOCALAPPDATA%\clash-network-monitor\network-log.csv）
+.\script\Monitor-ClashNetwork.ps1
+```
 
 ## Sub-Store 使用说明（base/AB/AC/ABC）
 
@@ -207,7 +222,7 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
 - base：
   `https://raw.githubusercontent.com/Pililink/AirRules/refs/heads/main/clash/config/sub-store-fill-clash-providers.js#sub=<完整URL编码>#noCache`
 
-AC / ABC / AB 模板中的 A / B / C 机场全线路保持手动选择：`A全线路自选`、`B全线路自选`、`C全线路自选` 直接列出对应机场节点供自选，不做 `url-test` 自动优选。
+AC / ABC / AB 模板中的 A / B / C 机场全线路保持手动选择：`A全线路自选`、`B全线路自选`、`C全线路自选` 直接列出对应机场节点供自选；AC / ABC 模板另提供 `C-故障转移`（`fallback`）自动按订阅顺序选用 C 机场首个可用节点。
 
 同一个 Sub-Store 文件只保留一个 Clash 模板来源；`base`、`2-subscription`（AB）、`2-subscription-ac`（AC）、`3-subscription`（ABC）需要分别建文件，避免多个完整 YAML 被拼接后产生重复顶层键。
 
