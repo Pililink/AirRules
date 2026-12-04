@@ -3,7 +3,10 @@
 容器定时从 Sub-Store 拉取源订阅，在容器内启动多个隔离的临时 `mihomo` 实例并发实测所有节点：
 
 1. **多轮连通性与抖动检测**：每节点测 3 轮 `gstatic.com/generate_204`，剔除失活、丢包（`max_loss: 0`）与高延迟节点；
-2. **可选 Google / AI 地区解锁检测**（`check_google: true`）：使用 `notebooklm.google.com` 探针踢掉 `location=unsupported` 节点；
+2. **可选 Google / OpenAI / 防送中地区解锁检测**：
+   - `check_google: true`：使用 `notebooklm.google.com` 探针踢掉 `location=unsupported` 节点；
+   - `check_openai: true`：使用 `ios.chat.openai.com/public-api/mobile/server_status/v1` 校验返回 `HTTP 200`；
+   - `check_youtube_gfe: true`：使用 `youtube.com/premium` 校验 `unavail=False` 且 `INNERTUBE_CONTEXT_GL` 非受限区（防 Google 送中）；
 3. **按速度排序并回写 Sub-Store 本地订阅**（`source: local`）：保持原节点名不变，配合 `type: fallback` 天然优先使用「零丢包 + 最快」的节点；
 4. **防清空熔断**：通过节点数低于 `min_nodes` 时拒绝覆盖 Sub-Store，保留上一版可用订阅。
 

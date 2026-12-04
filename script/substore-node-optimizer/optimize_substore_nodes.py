@@ -43,6 +43,15 @@ except ImportError:
 
 DEFAULT_PROBE_URL = "https://www.gstatic.com/generate_204"
 DEFAULT_GOOGLE_PROBE_URL = "https://notebooklm.google.com/"
+DEFAULT_OPENAI_PROBE_URL = (
+    "https://ios.chat.openai.com/public-api/mobile/server_status/v1"
+)
+DEFAULT_YT_GFE_PROBE_URL = "https://www.youtube.com/premium"
+CHROME_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+RESTRICTED_GFE_GLS = {"CN", "HK", "MO", "RU", "BY", "IR", "KP", "SY", "CU"}
 DEFAULT_SKIP_REGEX = (
     r"剩余流量|距离下次重置|套餐到期|永久地址|无法更新|请勿连接|官网|过期|重置|公告|跳转域名"
 )
@@ -320,6 +329,90 @@ def probe_google_region(
     return "ERROR", f"HTTP {code}"
 
 
+def probe_openai_gate(
+    curl_bin: str, proxy_url: str, openai_url: str, timeout_s: float
+) -> tuple[str, str]:
+    """检测 OpenAI 区域状态门（ios.chat.openai.com/public-api/mobile/server_status/v1 == 200）。"""
+    cmd = [
+        curl_bin,
+        "-sS",
+        "-o",
+        os.devnull,
+        "-w",
+        "%{http_code}",
+        "--max-time",
+        f"{timeout_s:.1f}",
+        "--proxy",
+        proxy_url,
+        "-A",
+        CHROME_UA,
+        openai_url,
+    ]
+    try:
+        res = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s + 3.0,
+        )
+    except subprocess.TimeoutExpired:
+        return "TIMEOUT", "timeout"
+
+    code_str = res.stdout.strip()
+    try:
+        code = int(code_str)
+    except ValueError:
+        return "TIMEOUT", "http 000"
+    if code == 200:
+        return "OK", "HTTP 200"
+    if code == 0:
+        return "TIMEOUT", "http 000"
+    return f"HTTP_{code}", f"HTTP {code}"
+
+
+def probe_youtube_gfe(
+    curl_bin: str, proxy_url: str, yt_url: str, timeout_s: float
+) -> tuple[str, str]:
+    """检测 Google GFE 防送中（YouTube Premium 页面可用性与 INNERTUBE_CONTEXT_GL）。"""
+    cmd = [
+        curl_bin,
+        "-sS",
+        "-L",
+        "--max-time",
+        f"{timeout_s:.1f}",
+        "--proxy",
+        proxy_url,
+        "-A",
+        CHROME_UA,
+        "-H",
+        "Accept-Language: en-US,en;q=0.9",
+        yt_url,
+    ]
+    try:
+        res = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s + 3.0,
+        )
+    except subprocess.TimeoutExpired:
+        return "TIMEOUT", "timeout"
+
+    html = res.stdout or ""
+    if res.returncode != 0 or not html:
+        return "TIMEOUT", f"rc={res.returncode}"
+    unavail = ("not available in your country" in html) or (
+        "在您所在的国家/地区不可用" in html
+    )
+    gls = re.findall(r'"INNERTUBE_CONTEXT_GL":"([A-Z]{2})"', html)
+    gl = gls[0] if gls else "UNKNOWN"
+    if unavail or gl in RESTRICTED_GFE_GLS:
+        return "UNSUPPORTED", f"unavail={unavail},gl={gl}"
+    return "OK", f"gl={gl}"
+
+
 def test_single_node(
     worker: MihomoWorker,
     curl_bin: str,
@@ -329,6 +422,10 @@ def test_single_node(
     timeout_s: float,
     check_google: bool,
     google_url: str,
+    check_openai: bool = False,
+    openai_url: str = DEFAULT_OPENAI_PROBE_URL,
+    check_youtube_gfe: bool = False,
+    yt_gfe_url: str = DEFAULT_YT_GFE_PROBE_URL,
 ) -> dict[str, Any]:
     name = node["name"]
     worker.select_node(name)
@@ -363,6 +460,26 @@ def test_single_node(
         else:
             google_status = "DEAD"
 
+    openai_status = "SKIP"
+    openai_detail = ""
+    if check_openai:
+        if ok_cnt > 0:
+            openai_status, openai_detail = probe_openai_gate(
+                curl_bin, worker.proxy_url, openai_url, max(timeout_s, 8.0)
+            )
+        else:
+            openai_status = "DEAD"
+
+    yt_gfe_status = "SKIP"
+    yt_gfe_detail = ""
+    if check_youtube_gfe:
+        if ok_cnt > 0:
+            yt_gfe_status, yt_gfe_detail = probe_youtube_gfe(
+                curl_bin, worker.proxy_url, yt_gfe_url, max(timeout_s, 10.0)
+            )
+        else:
+            yt_gfe_status = "DEAD"
+
     return {
         "node": node,
         "name": name,
@@ -374,6 +491,10 @@ def test_single_node(
         "max_ms": max_ms,
         "google": google_status,
         "google_detail": google_detail,
+        "openai": openai_status,
+        "openai_detail": openai_detail,
+        "yt_gfe": yt_gfe_status,
+        "yt_gfe_detail": yt_gfe_detail,
     }
 
 
@@ -461,12 +582,18 @@ def run_job(job: dict[str, Any], mihomo_bin: str, curl_bin: str, dry_run: bool) 
     max_ms = int(job.get("max_ms", 1500))
     min_nodes = int(job.get("min_nodes", 3))
     check_google = bool(job.get("check_google", False))
+    check_openai = bool(job.get("check_openai", False))
+    check_youtube_gfe = bool(job.get("check_youtube_gfe", False))
     probe_url = str(job.get("probe_url", DEFAULT_PROBE_URL))
     google_url = str(job.get("google_probe_url", DEFAULT_GOOGLE_PROBE_URL))
+    openai_url = str(job.get("openai_probe_url", DEFAULT_OPENAI_PROBE_URL))
+    yt_gfe_url = str(job.get("youtube_gfe_probe_url", DEFAULT_YT_GFE_PROBE_URL))
 
     print(
         f"\n================ 任务: {','.join(sources)} -> {target} "
-        f"(rounds={rounds}, max_loss={max_loss}, max_ms={max_ms}, check_google={check_google}) ================"
+        f"(rounds={rounds}, max_loss={max_loss}, max_ms={max_ms}, "
+        f"check_google={check_google}, check_openai={check_openai}, "
+        f"check_youtube_gfe={check_youtube_gfe}) ================"
     )
 
     nodes = fetch_substore_nodes(base_url, sources)
@@ -520,6 +647,10 @@ def run_job(job: dict[str, Any], mihomo_bin: str, curl_bin: str, dry_run: bool) 
                         timeout_s,
                         check_google,
                         google_url,
+                        check_openai=check_openai,
+                        openai_url=openai_url,
+                        check_youtube_gfe=check_youtube_gfe,
+                        yt_gfe_url=yt_gfe_url,
                     )
                     out.append(r)
                 return out
@@ -545,6 +676,8 @@ def run_job(job: dict[str, Any], mihomo_bin: str, curl_bin: str, dry_run: bool) 
             and r["loss_cnt"] <= max_loss
             and r["median_ms"] <= max_ms
             and (not check_google or r["google"] == "OK")
+            and (not check_openai or r["openai"] == "OK")
+            and (not check_youtube_gfe or r["yt_gfe"] == "OK")
         )
         if ok:
             passed.append(r)
@@ -560,19 +693,23 @@ def run_job(job: dict[str, Any], mihomo_bin: str, curl_bin: str, dry_run: bool) 
     print("  --- 通过（已按 丢包/中位延迟 排序，将按此顺序写入）---")
     for idx, r in enumerate(passed, 1):
         g_col = f" google={r['google']}" if check_google else ""
+        o_col = f" openai={r['openai']}" if check_openai else ""
+        y_col = f" yt_gfe={r['yt_gfe']}({r['yt_gfe_detail']})" if check_youtube_gfe else ""
         print(
             f"  {idx:2d}. {r['name']:<34s} ok={r['ok_cnt']}/{r['rounds']} "
-            f"med={r['median_ms']:4d}ms max={r['max_ms']:4d}ms samples={r['latencies']}{g_col}"
+            f"med={r['median_ms']:4d}ms max={r['max_ms']:4d}ms samples={r['latencies']}{g_col}{o_col}{y_col}"
         )
 
     if dropped:
         print("  --- 剔除 ---")
         for r in dropped:
             g_col = f" google={r['google']}" if check_google else ""
+            o_col = f" openai={r['openai']}" if check_openai else ""
+            y_col = f" yt_gfe={r['yt_gfe']}({r['yt_gfe_detail']})" if check_youtube_gfe else ""
             med_s = f"{r['median_ms']}ms" if r["ok_cnt"] > 0 else "DEAD"
             print(
                 f"   x  {r['name']:<34s} ok={r['ok_cnt']}/{r['rounds']} "
-                f"med={med_s:<6s}{g_col}"
+                f"med={med_s:<6s}{g_col}{o_col}{y_col}"
             )
 
     if len(passed) < min_nodes:
@@ -623,6 +760,16 @@ def parse_args() -> argparse.Namespace:
         "--check-google",
         action="store_true",
         help="开启 Google/NotebookLM 地区解锁检测，只保留非 unsupported 节点",
+    )
+    p.add_argument(
+        "--check-openai",
+        action="store_true",
+        help="开启 OpenAI 区域状态门检测（ios.chat.openai.com == 200）",
+    )
+    p.add_argument(
+        "--check-youtube-gfe",
+        action="store_true",
+        help="开启 YouTube Premium Google GFE 防送中检测（unavail==False 且 GL 非受限区）",
     )
     p.add_argument("--mihomo", help="指定 mihomo 可执行文件路径")
     p.add_argument(
@@ -675,6 +822,8 @@ def load_jobs(args: argparse.Namespace) -> list[dict[str, Any]]:
                 "max_ms": args.max_ms,
                 "min_nodes": args.min_nodes,
                 "check_google": args.check_google,
+                "check_openai": args.check_openai,
+                "check_youtube_gfe": args.check_youtube_gfe,
             }
         )
 

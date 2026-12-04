@@ -23,11 +23,13 @@ jobs:
     check_google: false
     min_nodes: 5
 
-  # 任务 3（可选）：Google / AI 地区解锁优选——只保留通过 notebooklm 地区检测的节点
-  # 注意：香港节点通常会被 Google 判为 UNSUPPORTED，故单独生成给 🤖 人工智能 / 🇬 谷歌服务使用
+  # 任务 3（可选）：Google / AI 地区解锁优选——只保留通过地区解锁与防送中检测的节点
+  # 注意：香港节点通常会被 Google / OpenAI 判为 UNSUPPORTED，故单独生成给 🤖 人工智能 / 🇬 谷歌服务使用
   - sources: [airport-b, airport-a]
     target: ai-google
     exclude: "免费|下载专用|香港|HK|HKG"
-    check_google: true
+    check_google: true       # NotebookLM 地区检测
+    check_openai: true       # OpenAI iOS 状态门 == 200（可选）
+    check_youtube_gfe: true  # YouTube Premium Google GFE 防送中检测（可选）
     max_ms: 2000
     min_nodes: 3
