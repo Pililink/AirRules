@@ -65,7 +65,7 @@ AI 分组默认使用自建 AI 出口（见下文「填充自建 AI 出口」）
 - 关键用途规则：
   - `🚀 节点选择` 作为总入口
   - `🐟 漏网之鱼` 兜底全部流量
-  - `📲 电报消息 / 🎮 游戏服务 / 🕹️ PSN 服务 / 🍎 苹果服务 / 🪟 微软服务 / 🇬 谷歌服务` 按用途分流（`🕹️ PSN 服务` 默认 `REJECT`，见下文「PSN 服务分组」）
+  - `📲 电报消息 / 🎮 游戏服务 / 🕹️ PSN 服务 / 🍎 苹果服务 / 🪟 微软服务 / 🇬 谷歌服务 / 🐧 Linux.do` 按用途分流（`🕹️ PSN 服务` 默认 `REJECT`，见下文「PSN 服务分组」）
   - 规则源使用 ACL4SSR 的 `LocalAreaNetwork / UnBan / BanAD / BanProgramAD / ChinaDomain / ChinaIp` 以及常用服务规则集
   - 代理域名改用 [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules) `proxy.txt`（`behavior: domain`，每日更新）替代 ACL4SSR `ProxyGFWlist`
   - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam(No_Resolve) / Epic` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前
@@ -145,6 +145,7 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
   - AC / ABC 模板新增 `C-故障转移`（`type: fallback`，`use: [C机场]`，同参数），放在 `C全线路自选` 之前供主控/AI/各服务组选用
   - `clash/ruleset/ignore.list` 补全 `time.windows.com` 与 `time.apple.com` 直连，避免系统 NTP UDP 123 落入代理超时
   - 新增 Windows 网络连通性定时监控脚本 `script/Monitor-ClashNetwork.ps1`，支持国内外 10 站点并发探测与 Mihomo 当前策略组/出口节点记录
+- **新增 `🐧 Linux.do` 独立策略组与 `linuxdo` 规则集**：四份对齐模板（base / AB / AC / ABC）新增 MetaCubeX `geosite/linuxdo.mrs`（`behavior: domain`、`format: mrs`、`interval: 86400`，覆盖 `linux.do` 与 `ldstatic.com`）并置于 `RULE-SET,proxy` 之前指向 `🐧 Linux.do`（可独立选节点或直连）；同步从 `clash/ruleset/proxy.list` 移除重复的 `DOMAIN-SUFFIX,linux.do`（避免被前置的 `myproxy` 抢占，`free-clash-rule-set.yaml` 仍由 Loyalsoldier `proxy.txt` 兜底代理）
 
 ## 节点体检脚本
 
