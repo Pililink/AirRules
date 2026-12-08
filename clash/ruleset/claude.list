@@ -17,7 +17,8 @@ DOMAIN,browser-intake-us5-datadoghq.com
 DOMAIN-KEYWORD,datadog
 # sift 为注册/登录风控，触达面窄，关键词误伤风险可接受。
 DOMAIN-KEYWORD,sift
-DOMAIN-SUFFIX,statsigapi.net
+# Claude 侧 Statsig 走 statsig.anthropic.com（已由 DOMAIN-KEYWORD,anthropic 覆盖）；
+# 通用 statsigapi.net 不写在此处，避免遮蔽 proxy.list 中的 events.statsigapi.net 并拉偏其他站点流量。
 DOMAIN-SUFFIX,sentry.io
 
 # ---- 第三方 widget / 站点统计 ----

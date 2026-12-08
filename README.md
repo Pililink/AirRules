@@ -9,7 +9,7 @@
   - 代理组策略（`proxy-groups`）
   - 规则集定义（`rule-providers`）
   - 路由规则（`rules`）
-- `clash/ruleset/` 存放自维护规则集；当前 Clash 模板的通用规则源以 ACL4SSR `Clash/Providers` 为主，代理域名改用 Loyalsoldier，微软/谷歌/电报/Steam/Epic 服务分类改用 blackmatrix7，PS/PSN 域名改用本仓库 [psn.list](clash/ruleset/psn.list)（不再依赖第三方 Sony / PlayStation 规则集）
+- `clash/ruleset/` 存放自维护规则集；当前 Clash 模板的通用规则源以 ACL4SSR `Clash/Providers`（`LocalAreaNetwork / UnBan / BanAD / BanProgramAD / ChinaDomain / GoogleCN`）为主，代理域名改用 Loyalsoldier，Apple / Xbox / Nintendo / SteamCN / ChinaIP / Linux.do 改用 MetaCubeX `meta-rules-dat` 二进制 `.mrs`（每日自动更新），微软/谷歌/电报/Steam/Epic/GameDownload 等服务分类改用 blackmatrix7，PS/PSN 域名改用本仓库 [psn.list](clash/ruleset/psn.list)（不再依赖第三方 Sony / PlayStation 规则集）
 
 ## 关键策略说明
 
@@ -66,10 +66,10 @@ AI 分组默认使用自建 AI 出口（见下文「填充自建 AI 出口」）
   - `🚀 节点选择` 作为总入口
   - `🐟 漏网之鱼` 兜底全部流量
   - `📲 电报消息 / 🎮 游戏服务 / 🕹️ PSN 服务 / 🍎 苹果服务 / 🪟 微软服务 / 🇬 谷歌服务 / 🐧 Linux.do` 按用途分流（`🕹️ PSN 服务` 默认 `REJECT`，见下文「PSN 服务分组」）
-  - 规则源使用 ACL4SSR 的 `LocalAreaNetwork / UnBan / BanAD / BanProgramAD / ChinaDomain / ChinaIp` 以及常用服务规则集
+  - 规则源使用 ACL4SSR 的 `LocalAreaNetwork / UnBan / BanAD / BanProgramAD / ChinaDomain / GoogleCN`，以及 MetaCubeX `meta-rules-dat` `.mrs`（`apple / xbox / nintendo / steam@cn / linuxdo / geoip cn`）
   - 代理域名改用 [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules) `proxy.txt`（`behavior: domain`，每日更新）替代 ACL4SSR `ProxyGFWlist`
-  - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam(No_Resolve) / Epic` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前
-  - `🎮 游戏服务` 补充 blackmatrix7 平台规则（No_Resolve）：Blizzard、Battle、EA、Riot、Ubisoft、UBI、Rockstar、HoYoverse、Garena、Gog、2KGames、Supercell；其中国服域名（`.cn`、`163.com`、`netease.com`）由前置 ChinaDomain 直连。PS/PSN 已从该组拆出，见下文「PSN 服务分组」
+  - `Microsoft / Google(No_Resolve) / Telegram(No_Resolve) / Steam(No_Resolve) / Epic / GameDownload` 改用 blackmatrix7：ACL4SSR 这几类已 1–3 年未更新；`.cn` 域名由前置的 ChinaDomain（含 `DOMAIN-SUFFIX,cn`）直连，不受影响；blackmatrix7 Microsoft 含 xbox 域名，`game-xbox` 已前移到 `microsoft` 之前；`game-epic` 已前移到 `cn` 之前避免被 ChinaDomain 遮蔽
+  - `🎮 游戏服务` 补充 blackmatrix7 平台规则（No_Resolve）：Blizzard、EA、Riot、UBI、Rockstar、HoYoverse、Garena、Gog、2KGames、Supercell；其中国服域名（`.cn`、`163.com`、`netease.com`）由前置 ChinaDomain 直连。PS/PSN 已从该组拆出，见下文「PSN 服务分组」
   - `clash/ruleset/speedtest.list` 补充 blackmatrix7 Speedtest 未覆盖的测速域名（来源 SukkaW），与上游同归 `📈 网络测试`
   - `clash/ruleset/reject.list`、`clash/ruleset/ignore.list` 和 `clash/ruleset/proxy.list` 作为自定义拦截/直连/代理覆盖规则，优先级高于 ACL4SSR 通用规则（`reject.list` 走 `🛑 广告拦截`，默认 `REJECT`）
 
@@ -146,6 +146,11 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
   - `clash/ruleset/ignore.list` 补全 `time.windows.com` 与 `time.apple.com` 直连，避免系统 NTP UDP 123 落入代理超时
   - 新增 Windows 网络连通性定时监控脚本 `script/Monitor-ClashNetwork.ps1`，支持国内外 10 站点并发探测与 Mihomo 当前策略组/出口节点记录
 - **新增 `🐧 Linux.do` 独立策略组与 `linuxdo` 规则集**：四份对齐模板（base / AB / AC / ABC）新增 MetaCubeX `geosite/linuxdo.mrs`（`behavior: domain`、`format: mrs`、`interval: 86400`，覆盖 `linux.do` 与 `ldstatic.com`）并置于 `RULE-SET,proxy` 之前指向 `🐧 Linux.do`（可独立选节点或直连）；同步从 `clash/ruleset/proxy.list` 移除重复的 `DOMAIN-SUFFIX,linux.do`（避免被前置的 `myproxy` 抢占，`free-clash-rule-set.yaml` 仍由 Loyalsoldier `proxy.txt` 兜底代理）
+- **全面规则集巡检与升级（修复冲突、清理冗余源、切换 MetaCubeX `.mrs`）**：
+  - 修复跨表遮蔽：从 `clash/ruleset/claude.list` 移除通用 `DOMAIN-SUFFIX,statsigapi.net`（Claude 自身走 `statsig.anthropic.com` 已由 `DOMAIN-KEYWORD,anthropic` 覆盖），避免继续遮蔽 `proxy.list` 的 `events.statsigapi.net` 并拉偏其他站点流量
+  - 修复 `ChinaDomain` 遮蔽 Epic：四份主模板将 `RULE-SET,game-epic,🎮 游戏服务` 前移到 `RULE-SET,cn` 之前，使 `🎮 游戏服务` 切代理时 Epic 域名真正生效
+  - 删除 4 个冗余/失效 provider：`game-origin`（7/7 已被 `game-ea` 覆盖）、`game-battle`（8/8 已被 `game-blizzard` 覆盖）、`game-ubisoft`（1/1 已被 `game-ubi` 覆盖）、`download`（ACL4SSR `Download.yaml` 仅含 `smtp` 与宽泛的 `aria2`，五份模板同步移除）
+  - 升级老旧 ACL4SSR 源：`apple` / `game-xbox` / `game-nintendo` / `steam-cn` / `cnip`（含 `free-clash-rule-set.yaml` 的 `steam-cn` 与 `cnip`）切换为 MetaCubeX `meta-rules-dat` 每日更新二进制 `.mrs`（`apple.mrs` 消除 ACL4SSR 宽泛的 `akadns.net` / `crashlytics.com` 误伤，`geoip/cn.mrs` 补齐国内 IPv6 段）；`game-download` 切换为 `blackmatrix7/GameDownload.yaml`
 
 ## 节点体检脚本
 
