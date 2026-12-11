@@ -151,6 +151,11 @@ PS/PSN 相关规则原先由 `game-sony`（ACL4SSR `Ruleset/Sony.yaml`）与 `ga
   - 修复 `ChinaDomain` 遮蔽 Epic：四份主模板将 `RULE-SET,game-epic,🎮 游戏服务` 前移到 `RULE-SET,cn` 之前，使 `🎮 游戏服务` 切代理时 Epic 域名真正生效
   - 删除 4 个冗余/失效 provider：`game-origin`（7/7 已被 `game-ea` 覆盖）、`game-battle`（8/8 已被 `game-blizzard` 覆盖）、`game-ubisoft`（1/1 已被 `game-ubi` 覆盖）、`download`（ACL4SSR `Download.yaml` 仅含 `smtp` 与宽泛的 `aria2`，五份模板同步移除）
   - 升级老旧 ACL4SSR 源：`apple` / `game-xbox` / `game-nintendo` / `steam-cn` / `cnip`（含 `free-clash-rule-set.yaml` 的 `steam-cn` 与 `cnip`）切换为 MetaCubeX `meta-rules-dat` 每日更新二进制 `.mrs`（`apple.mrs` 消除 ACL4SSR 宽泛的 `akadns.net` / `crashlytics.com` 误伤，`geoip/cn.mrs` 补齐国内 IPv6 段）；`game-download` 切换为 `blackmatrix7/GameDownload.yaml`
+- **稳定性系统加固（消除 `fallback` 误杀抖动、过滤 A 机场失效直连节点、IEPL 默认主力）**：
+  - 四份主模板（base / AB / AC / ABC）顶层补齐 `unified-delay: true`、`keep-alive-idle: 600`、`keep-alive-interval: 30`，对齐机场原生配置并减少长连接静默断流
+  - 全部地区 `fallback` 保持 HTTPS 探活（避免 `unified-delay` 二次 `HEAD` 被机场劫持明文 HTTP），并放宽至 `interval: 300`、`timeout: 3000`、`max-failed-times: 2`（`C-故障转移` `timeout: 3500`），避免无中转/美欧节点因握手超 `1200ms` 被频繁误杀与每 3 分钟来回切换
+  - AB / AC / ABC 模板的 A 机场 8 个地区 `fallback` 分组（`A-香港节点` ～ `A-其他地区`）追加 `exclude-filter` 排除 `直连|CTCM` 节点（`A全线路自选` 仍保留全量供手动选用）
+  - AB / ABC 模板将 `🚀 节点选择` 与 `🔗 AI前置节点` 默认首位调整为 `B机场常用`，`B机场常用` 首位调整为 `B-香港节点`（高冗余低延迟 IEPL 专线优先）
 
 ## 节点体检脚本
 

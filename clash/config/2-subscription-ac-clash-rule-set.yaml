@@ -40,8 +40,13 @@ proxy-providers:
       timeout: 5000
       lazy: true
 
-# tcp-concurrent 对同一域名解析出的多个 IP 并发拨号，采用最先成功者。
+# unified-delay 消除不同协议首次握手差异，避免探活延迟虚高；
+# tcp-concurrent 对同一域名解析出的多个 IP 并发拨号，采用最先成功者；
+# keep-alive 保持长连接活跃，减少中转/NAT 静默回收。
+unified-delay: true
 tcp-concurrent: true
+keep-alive-idle: 600
+keep-alive-interval: 30
 
 proxy-groups:
   # --- 主控层 ---
@@ -68,9 +73,9 @@ proxy-groups:
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3500,
+      max-failed-times: 2,
       lazy: true,
       use: [C机场],
     }
@@ -160,96 +165,103 @@ proxy-groups:
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-日本节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(日本|JP|Japan|东京|大阪)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-韩国节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(韩国|韩|KR|Korea|首尔)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-新加坡节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(新加坡|狮城|坡|SG|Singapore)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-美国节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(美国|美|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|达拉斯|凤凰城|纽约|芝加哥)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-台湾节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(台湾|TW|Taiwan|台北|新北)",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-欧洲节点,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
       filter: "(?i)(欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$)))",
+      exclude-filter: "(?i)(直连|CTCM)",
     }
   - {
       name: A-其他地区,
       type: fallback,
       url: "https://www.gstatic.com/generate_204",
       expected-status: 204,
-      interval: 180,
-      timeout: 1200,
-      max-failed-times: 1,
+      interval: 300,
+      timeout: 3000,
+      max-failed-times: 2,
       lazy: true,
       use: [A机场],
-      exclude-filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|韩|KR|Korea|首尔|新加坡|狮城|坡|SG|Singapore|美国|美|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|达拉斯|凤凰城|纽约|芝加哥|台湾|TW|Taiwan|台北|新北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$)))",
+      exclude-filter: "(?i)(香港|HK|HKG|Hong Kong|HongKong|日本|JP|Japan|东京|大阪|韩国|韩|KR|Korea|首尔|新加坡|狮城|坡|SG|Singapore|美国|美|US|USA|United States|America|洛杉矶|硅谷|圣何塞|西雅图|达拉斯|凤凰城|纽约|芝加哥|台湾|TW|Taiwan|台北|新北|欧洲|EU|Europe|英国|UK|London|德国|DE|Germany|法国|FR|France|荷兰|NL|Netherlands|意大利|Italy|西班牙|Spain|(?-i:(?:^|[^A-Za-z])(?:IT|ES)(?:[^A-Za-z]|$))|直连|CTCM)",
     }
 
 rule-providers:
